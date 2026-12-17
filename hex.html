@@ -1,0 +1,1422 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/>`
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrintQR -- Instant QR Print & Shop Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        },
+                        whatsapp: {
+                            500: '#25D366',
+                            600: '#1ebe57',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .paper-sheet {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 4px 10px -2px rgba(0, 0, 0, 0.06);
+            transition: all 0.25s ease;
+        }
+        @keyframes scanLine {
+            0% { top: 8%; opacity: 0.2; }
+            50% { top: 88%; opacity: 1; }
+            100% { top: 8%; opacity: 0.2; }
+        }
+        .scanner-line {
+            animation: scanLine 2.2s ease-in-out infinite;
+        }
+        @keyframes fadeSlideUp {
+            0% { opacity: 0; transform: translateY(14px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes modalPop {
+            0% { opacity: 0; transform: scale(0.95) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-fade-up {
+            animation: fadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-modal-pop {
+            animation: modalPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .glass-card {
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+        }
+        .glass-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 32px -10px rgba(79, 70, 229, 0.14), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+        }
+        .btn-press {
+            transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        .btn-press:active {
+            transform: scale(0.97);
+        }
+        .file-input-hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 via-indigo-50/40 to-rose-50/30 text-slate-900 min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-500/30">
+                    <i data-lucide="printer" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-none">Ashutosh Printer</h1>
+                    <p class="text-[11px] font-medium text-slate-500 hidden sm:block">Scan • Customize • Print</p>
+                </div>
+            </div>
+
+            <!-- View Switcher Tabs -->
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                <button id="tabCustomer" onclick="switchView('customer')" class="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-brand-700 shadow-sm">
+                    <i data-lucide="smartphone" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+                    <span>Customer App</span>
+                </button>
+                <button id="tabMerchant" onclick="switchView('merchant')" class="hidden flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 relative">
+                    <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+                    <span>Main Shop App</span>
+                </button>
+            </div>
+
+            <!-- Right Controls: Shop QR + Three-Line Menu Bar -->
+            <div class="flex items-center gap-2 shrink-0 relative">
+                <button onclick="openQrModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium hover:bg-slate-800 transition-colors shrink-0">
+                    <i data-lucide="qr-code" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">Shop QR</span>
+                </button>
+
+                <button id="menuBtn" onclick="toggleNavMenu()" class="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors" aria-label="Menu">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                    <span id="orderBadge" class="absolute -top-1 -right-1 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-white bg-rose-500 rounded-full">0</span>
+                </button>
+
+                <div id="navMenuDropdown" class="hidden absolute right-0 top-12 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-modal-pop">
+                    <div id="menuUserInfo" class="px-4 py-2 border-b border-slate-100 text-xs text-slate-500">
+                        Not signed in
+                    </div>
+                    <button onclick="toggleNavMenu(); switchView('customer');" class="w-full px-4 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+                        <i data-lucide="smartphone" class="w-4 h-4 text-brand-600"></i>
+                        Customer App
+                    </button>
+                    <button onclick="toggleNavMenu(); switchView('merchant');" class="w-full px-4 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+                        <i data-lucide="lock" class="w-4 h-4 text-amber-600"></i>
+                        Owner / Shop App
+                    </button>
+                    <button onclick="toggleNavMenu(); openQrModal();" class="w-full px-4 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+                        <i data-lucide="qr-code" class="w-4 h-4 text-slate-700"></i>
+                        Shop QR Standee
+                    </button>
+                    <div class="border-t border-slate-100 mt-1 pt-1">
+                        <button onclick="toggleNavMenu(); openLoginModal();" class="w-full px-4 py-2 text-left text-xs font-semibold text-brand-600 hover:bg-brand-50 flex items-center gap-2.5">
+                            <i data-lucide="log-in" class="w-4 h-4"></i>
+                            Sign In / Switch Account
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
+
+        <!-- CUSTOMER VIEW -->
+        <section id="customerView" class="space-y-6 animate-fade-up">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Left Column: Upload & Settings -->
+                <div class="lg:col-span-7 space-y-5">
+                    <!-- Upload Card -->
+                    <div class="glass-card bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h2 class="text-lg font-extrabold text-slate-900">1. Upload Document / Photo</h2>
+                                <p class="text-xs text-slate-500">Images (JPG/PNG) & PDFs supported</p>
+                            </div>
+                            <button type="button" onclick="loadSampleDocument()" class="text-xs font-bold text-brand-600 hover:bg-brand-50 px-3 py-1.5 rounded-xl border border-brand-200 transition-colors">
+                                Load Sample PDF
+                            </button>
+                        </div>
+
+                        <label class="block border-2 border-dashed border-brand-200 hover:border-brand-500 bg-brand-50/30 hover:bg-brand-50/60 rounded-2xl p-6 text-center cursor-pointer transition-all">
+                            <input type="file" multiple accept="image/*,.pdf" class="file-input-hidden" onchange="handleFileUpload(event)">
+                            <div class="w-12 h-12 mx-auto rounded-2xl bg-brand-100 text-brand-600 flex items-center justify-center mb-2">
+                                <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                            </div>
+                            <p class="text-sm font-bold text-slate-800">Tap to choose files or photos</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Photos are automatically sent to Ashutosh Printer</p>
+                        </label>
+
+                        <div id="fileListContainer" class="hidden space-y-2 pt-2">
+                            <div class="flex items-center justify-between text-xs font-bold text-slate-600">
+                                <span>Uploaded Files (<span id="fileCount">0</span>)</span>
+                                <button type="button" onclick="clearAllFiles()" class="text-rose-600 hover:underline">Clear all</button>
+                            </div>
+                            <div id="fileList" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+                        </div>
+                    </div>
+
+                    <!-- Print Settings Card -->
+                    <div class="glass-card bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-5">
+                        <h2 class="text-lg font-extrabold text-slate-900">2. Print Settings</h2>
+
+                        <!-- Type -->
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <button type="button" id="type-bw" onclick="setPrintType('bw')" class="print-type-btn flex flex-col items-center p-3 rounded-xl border-2 border-brand-600 bg-brand-50/70 text-brand-900 transition-all">
+                                <i data-lucide="contrast" class="w-5 h-5 mb-1"></i>
+                                <span class="text-xs font-extrabold">B&W</span>
+                                <span class="text-[11px] font-semibold opacity-75">₹2 / pg</span>
+                            </button>
+                            <button type="button" id="type-color" onclick="setPrintType('color')" class="print-type-btn flex flex-col items-center p-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-all">
+                                <i data-lucide="palette" class="w-5 h-5 mb-1 text-rose-500"></i>
+                                <span class="text-xs font-extrabold">Color</span>
+                                <span class="text-[11px] font-semibold opacity-75">₹4 / pg</span>
+                            </button>
+                            <button type="button" id="type-oil" onclick="setPrintType('oil')" class="print-type-btn flex flex-col items-center p-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-all">
+                                <i data-lucide="sparkles" class="w-5 h-5 mb-1 text-amber-500"></i>
+                                <span class="text-xs font-extrabold">Oil Paper</span>
+                                <span class="text-[11px] font-semibold opacity-75">₹20 / pg</span>
+                            </button>
+                        </div>
+
+                        <!-- Sides -->
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button type="button" id="side-single" onclick="setSides('single')" class="py-2.5 px-3 rounded-xl border-2 border-brand-600 bg-brand-50/70 text-brand-900 text-xs font-bold flex items-center justify-center gap-1.5 transition-all">
+                                <i data-lucide="file" class="w-4 h-4"></i> Single-Sided
+                            </button>
+                            <button type="button" id="side-duplex" onclick="setSides('duplex')" class="py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-slate-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all">
+                                <i data-lucide="copy" class="w-4 h-4"></i> Front & Back
+                            </button>
+                        </div>
+
+                        <!-- Pages, Copies, Size, Orientation -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Pages</label>
+                                <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                                    <button type="button" onclick="adjustNumber('totalPages', -1)" class="px-2.5 py-2 hover:bg-slate-200 font-bold text-sm">-</button>
+                                    <input id="totalPages" type="number" min="1" value="1" oninput="calculateTotal()" class="w-full text-center bg-transparent text-xs font-extrabold outline-none">
+                                    <button type="button" onclick="adjustNumber('totalPages', 1)" class="px-2.5 py-2 hover:bg-slate-200 font-bold text-sm">+</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Copies</label>
+                                <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                                    <button type="button" onclick="adjustNumber('copies', -1)" class="px-2.5 py-2 hover:bg-slate-200 font-bold text-sm">-</button>
+                                    <input id="copies" type="number" min="1" value="1" oninput="calculateTotal()" class="w-full text-center bg-transparent text-xs font-extrabold outline-none">
+                                    <button type="button" onclick="adjustNumber('copies', 1)" class="px-2.5 py-2 hover:bg-slate-200 font-bold text-sm">+</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Paper Size</label>
+                                <select id="paperSize" onchange="updateSettings()" class="w-full py-2 px-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold outline-none">
+                                    <option value="A4">A4</option>
+                                    <option value="Letter">Letter</option>
+                                    <option value="Legal">Legal</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Layout</label>
+                                <select id="orientation" onchange="updateSettings()" class="w-full py-2 px-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold outline-none">
+                                    <option value="portrait">Portrait</option>
+                                    <option value="landscape">Landscape</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Customer Details -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <input id="customerName" type="text" placeholder="Your Name (Optional)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold outline-none focus:border-brand-500">
+                            <input id="customerPhone" type="tel" placeholder="Phone Number (Optional)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold outline-none focus:border-brand-500">
+                        </div>
+                        <textarea id="printNotes" rows="2" placeholder="Special instructions (e.g., spiral binding, urgent, crop edges)..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold outline-none focus:border-brand-500"></textarea>
+                    </div>
+                </div>
+
+                <!-- Right Column: Live Preview & Checkout -->
+                <div class="lg:col-span-5 space-y-5 lg:sticky lg:top-24">
+                    <!-- Preview Card -->
+                    <div class="glass-card bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-extrabold text-slate-900">Live Print Preview</h3>
+                            <div class="flex items-center gap-1.5">
+                                <span id="previewBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-100 text-brand-700">A4 • B&W</span>
+                                <span id="sideIndicator" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Single-Sided</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-100/80 rounded-2xl p-4 flex items-center justify-center min-h-[260px]">
+                            <div id="paperPreview" class="paper-sheet relative w-full max-w-[260px] aspect-[210/297] bg-white rounded-md overflow-hidden p-2 flex items-center justify-center">
+                                <div id="paperContent" class="w-full h-full flex items-center justify-center transition-all duration-200"></div>
+                                <div id="oilGlossOverlay" class="hidden pointer-events-none absolute inset-0 bg-gradient-to-tr from-white/10 via-white/35 to-transparent"></div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Edits -->
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="rotateDocument()" class="py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center gap-1">
+                                <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Rotate
+                            </button>
+                            <button type="button" onclick="toggleFitMode()" class="py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center gap-1">
+                                <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> <span id="fitModeLabel">Contain</span>
+                            </button>
+                            <button type="button" onclick="resetEdits()" class="py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center gap-1">
+                                <i data-lucide="refresh-ccw" class="w-3.5 h-3.5"></i> Reset
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-3 gap-3 text-[10px] font-bold text-slate-500">
+                            <div>Scale <span id="scaleVal">100%</span><input id="scaleSlider" type="range" min="50" max="150" value="100" oninput="updateEdits()" class="w-full accent-brand-600"></div>
+                            <div>Light <span id="brightnessVal">100%</span><input id="brightnessSlider" type="range" min="60" max="150" value="100" oninput="updateEdits()" class="w-full accent-brand-600"></div>
+                            <div>Contrast <span id="contrastVal">100%</span><input id="contrastSlider" type="range" min="60" max="160" value="100" oninput="updateEdits()" class="w-full accent-brand-600"></div>
+                        </div>
+                    </div>
+
+                    <!-- Summary & Pay Card -->
+                    <div class="glass-card bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+                        <div class="space-y-1.5 text-xs">
+                            <div class="flex justify-between text-slate-600">
+                                <span id="rateBreakdown">1 page(s) × 1 copy × ₹2 (B&W)</span>
+                                <span id="subtotalText" class="font-bold text-slate-900">₹2</span>
+                            </div>
+                            <div class="flex justify-between text-slate-500">
+                                <span>Physical Sheets</span>
+                                <span id="sheetsNeededText">1 sheet (Single-Sided)</span>
+                            </div>
+                            <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+                                <span class="text-sm font-extrabold text-slate-900">Total Payable</span>
+                                <span id="grandTotal" class="text-2xl font-extrabold text-brand-700">₹2</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2.5">
+                            <button type="button" onclick="openPaymentModal()" class="w-full py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-extrabold shadow-lg shadow-brand-500/25 flex items-center justify-center gap-2 transition-all btn-press">
+                                <i data-lucide="qr-code" class="w-4 h-4"></i>
+                                Pay ₹<span id="btnPayAmount">2</span> via UPI & Send Order
+                            </button>
+                            <button type="button" onclick="submitOrder(false)" class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all btn-press">
+                                <i data-lucide="send" class="w-4 h-4"></i>
+                                Send Order Directly (Pay at Shop)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- OWNER / MAIN SHOP APP VIEW -->
+        <section id="merchantView" class="hidden space-y-6 animate-fade-up">
+            <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <h2 class="text-xl font-extrabold text-slate-900">Live Order Queue (Auto-Synced)</h2>
+                        <span id="syncStatusBadge" onclick="openFirebaseModal()" class="cursor-pointer text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Connecting...</span>
+                    </div>
+                    <p id="syncDetailText" class="text-xs text-slate-500 mt-1">Initializing Firebase real-time connection...</p>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button type="button" onclick="sendTestSyncOrder()" class="px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i> Test Sync
+                    </button>
+                    <button type="button" onclick="if(window.reconnectFirebase) window.reconnectFirebase();" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Reconnect
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4">
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                    <p class="text-[11px] font-bold text-slate-500 uppercase">Total Orders</p>
+                    <p id="statTotalOrders" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                    <p class="text-[11px] font-bold text-slate-500 uppercase">Pending</p>
+                    <p id="statPendingOrders" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+                    <p class="text-[11px] font-bold text-slate-500 uppercase">Revenue</p>
+                    <p id="statRevenue" class="text-2xl font-extrabold text-emerald-600 mt-1">₹0</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <div id="ordersList" class="divide-y divide-slate-100">
+                    <div class="p-8 text-center text-sm text-slate-400">No orders yet. Orders placed from the Customer App will appear here.</div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL: OWNER PIN -->
+    <div id="pinModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="animate-modal-pop bg-white rounded-3xl max-w-xs w-full p-6 shadow-2xl space-y-4 text-center">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                <i data-lucide="lock" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-extrabold text-slate-900">Owner PIN Required</h3>
+                <p class="text-xs text-slate-500">Enter 4-digit PIN to open Main Shop App</p>
+            </div>
+            <input id="ownerPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" onkeydown="if(event.key==='Enter') verifyOwnerPin()" class="w-full text-center text-2xl tracking-[0.5em] font-extrabold py-3 rounded-xl border-2 border-slate-200 focus:border-brand-600 outline-none">
+            <div class="flex gap-2">
+                <button type="button" onclick="closePinModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Cancel</button>
+                <button type="button" onclick="verifyOwnerPin()" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold">Unlock</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: UPI PAYMENT -->
+    <div id="paymentModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="animate-modal-pop bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-3.5 text-center">
+            <div id="paymentStepQR" class="space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-extrabold text-slate-900">Scan & Pay via UPI</h3>
+                    <button type="button" onclick="closePaymentModal()" class="p-1 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+                <p class="text-3xl font-extrabold text-brand-700" id="upiAmountText">₹0</p>
+                <div class="bg-slate-50 p-3 rounded-2xl inline-block border border-slate-200">
+                    <img id="upiQrImage" src="" alt="UPI QR" class="w-44 h-44 mx-auto rounded-lg">
+                </div>
+
+                <!-- Copy UPI ID Bar -->
+                <div class="flex items-center justify-between bg-slate-100 px-3 py-2 rounded-xl border border-slate-200">
+                    <span class="text-xs font-mono font-bold text-slate-700">7978572073@fam</span>
+                    <button type="button" onclick="copyUpiId()" class="text-[11px] font-bold text-brand-700 hover:underline flex items-center gap-1">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy ID
+                    </button>
+                </div>
+
+                <!-- Direct UPI App Buttons (Android intent:// + Universal upi://) -->
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="openUpiApp('phonepe')" class="py-2.5 px-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-all btn-press">
+                        <i data-lucide="smartphone" class="w-4 h-4"></i>
+                        <span>PhonePe</span>
+                    </button>
+                    <button type="button" onclick="openUpiApp('gpay')" class="py-2.5 px-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-all btn-press">
+                        <i data-lucide="wallet" class="w-4 h-4"></i>
+                        <span>GPay</span>
+                    </button>
+                    <button type="button" onclick="openUpiApp('paytm')" class="py-2.5 px-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-all btn-press">
+                        <i data-lucide="credit-card" class="w-4 h-4"></i>
+                        <span>Paytm</span>
+                    </button>
+                </div>
+
+                <button type="button" onclick="openUpiApp('any')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 btn-press">
+                    <i data-lucide="smartphone" class="w-4 h-4"></i> Open Any UPI App
+                </button>
+
+                <input id="upiUtrInput" type="text" placeholder="Enter 12-digit UTR / Transaction ID" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold outline-none focus:border-brand-500">
+                <button type="button" onclick="confirmPaymentSuccess()" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-extrabold btn-press">
+                    I Have Paid -- Send Order
+                </button>
+            </div>
+            <div id="paymentStepSuccess" class="hidden space-y-4 py-4">
+                <div class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                    <i data-lucide="check-circle-2" class="w-10 h-10"></i>
+                </div>
+                <h3 class="text-lg font-extrabold text-slate-900">Order Sent Successfully!</h3>
+                <p class="text-xs text-slate-500">Payment of <strong id="paidAmountConfirm">₹0</strong> received & synced directly to Ashutosh Printer.</p>
+                <button type="button" onclick="closePaymentModal()" class="w-full py-3 rounded-xl bg-slate-900 text-white text-xs font-bold">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: SHOP QR STANDEE -->
+    <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="animate-modal-pop bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-slate-900">Ashutosh Printer QR</h3>
+                <button type="button" onclick="closeQrModal()" class="p-1 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-slate-500">Scan to open Customer Upload & Print App</p>
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 inline-block">
+                <img id="shopQrImage" src="" alt="Shop QR" class="w-52 h-52 mx-auto rounded-lg">
+            </div>
+            <p id="shopQrLinkText" class="text-[11px] font-mono bg-slate-100 p-2 rounded-xl break-all text-slate-600"></p>
+            <button type="button" onclick="closeQrModal()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Close</button>
+        </div>
+    </div>
+
+    <!-- MODAL: FIREBASE CONFIG -->
+    <div id="firebaseModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="animate-modal-pop bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-slate-900">Firebase Live Sync Setup</h3>
+                <button type="button" onclick="closeFirebaseModal()" class="p-1 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-slate-500">Paste a custom <code>firebaseConfig</code> JSON object to reconnect:</p>
+            <textarea id="firebaseConfigInput" rows="5" placeholder='{"apiKey":"...","projectId":"..."}' class="w-full p-3 rounded-xl border border-slate-200 font-mono text-[11px] outline-none focus:border-brand-500"></textarea>
+            <button type="button" onclick="saveAndConnectFirebase()" class="w-full py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold">Connect</button>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl items-center gap-2 text-xs font-semibold">
+        <i data-lucide="info" class="w-4 h-4 text-brand-400"></i>
+        <span id="toastMessage">Done</span>
+    </div>
+
+    <!-- MODAL: CUSTOMER LOGIN (Google & Anonymous) -->
+    <div id="loginModal" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="animate-modal-pop bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl relative space-y-5 text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-lg shadow-brand-500/30">
+                <i data-lucide="printer" class="w-7 h-7"></i>
+            </div>
+            <div>
+                <h3 class="text-xl font-extrabold text-slate-900">Welcome to Ashutosh Printer</h3>
+                <p class="text-xs text-slate-500 mt-1">Sign in to upload documents and send print orders directly to the shop.</p>
+            </div>
+            <div class="space-y-3">
+                <button type="button" onclick="signInWithGoogle()" class="w-full py-3 px-4 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-bold flex items-center justify-center gap-2.5 transition-all shadow-sm">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+                        <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+                    </svg>
+                    Continue with Google
+                </button>
+                <button type="button" onclick="signInAnonymouslyUser()" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-center gap-2 transition-all">
+                    <i data-lucide="user" class="w-4 h-4"></i>
+                    Continue as Guest (Anonymous)
+                </button>
+            </div>
+            <p class="text-[11px] text-slate-400">Owner? Use the top-right <strong>☰ Menu</strong> after continuing.</p>
+        </div>
+    </div>
+
+    <!-- MODAL: FULL PHOTO PREVIEW (For Owner Dashboard) -->
+    <div id="photoPreviewModal" class="hidden fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="animate-modal-pop bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl relative space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="photoPreviewTitle" class="text-sm font-extrabold text-slate-900 truncate pr-4">Uploaded Photo</h3>
+                <button onclick="closePhotoPreviewModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="bg-slate-100 rounded-2xl p-2 flex items-center justify-center max-h-[65vh] overflow-auto">
+                <img id="photoPreviewImg" src="" alt="Customer Document" class="max-w-full max-h-[60vh] rounded-lg object-contain">
+            </div>
+            <div class="flex gap-2">
+                <a id="photoDownloadBtn" href="#" download="print_photo.jpg" class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    Download Photo
+                </a>
+                <button onclick="closePhotoPreviewModal()" class="px-5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script type="module">
+        import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, updateDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyCFKxDTXOZLSx6DliciWbpSGCDhWRP60qc",
+            authDomain: "ashutosh-printer.firebaseapp.com",
+            projectId: "ashutosh-printer",
+            storageBucket: "ashutosh-printer.firebasestorage.app",
+            messagingSenderId: "34883071383",
+            appId: "1:34883071383:web:c12d602215a94b5c9b68d2",
+            measurementId: "G-PHYW70FF4P"
+        };
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ashutosh-printer';
+        let firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : DEFAULT_FIREBASE_CONFIG;
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let unsubscribeOrders = null;
+
+        function setSyncBadge(text, isOnline, detail = '') {
+            const badge = document.getElementById('syncStatusBadge');
+            const detailEl = document.getElementById('syncDetailText');
+            if (badge) {
+                badge.textContent = text;
+                badge.className = isOnline
+                    ? 'cursor-pointer text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700'
+                    : 'cursor-pointer text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700';
+            }
+            if (detailEl && detail) {
+                detailEl.textContent = detail;
+            }
+        }
+
+        function updateMenuUser(user) {
+            const info = document.getElementById('menuUserInfo');
+            if (!info) return;
+            if (!user) {
+                info.innerHTML = 'Not signed in';
+            } else if (user.isAnonymous) {
+                info.innerHTML = `<span class="font-bold text-slate-800">Guest User</span> (Anonymous)`;
+            } else {
+                info.innerHTML = `<span class="font-bold text-slate-800">${user.displayName || 'Customer'}</span><br><span class="text-[10px] text-slate-400 truncate block">${user.email || ''}</span>`;
+                const nameInput = document.getElementById('customerName');
+                if (nameInput && !nameInput.value && user.displayName) {
+                    nameInput.value = user.displayName;
+                }
+            }
+        }
+
+        async function initFirebase(customConfig = null) {
+            if (customConfig) firebaseConfig = customConfig;
+            if (!firebaseConfig) {
+                setSyncBadge('Offline (Tap to Setup)', false, 'No Firebase config found. Click the badge to paste your config.');
+                return;
+            }
+            setSyncBadge('Connecting...', false, `Connecting to Firebase project "${firebaseConfig.projectId || 'unknown'}"...`);
+            try {
+                const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        updateMenuUser(user);
+                        setSyncBadge('Live Sync ON', true, `Connected to "${firebaseConfig.projectId}". Orders & photos sync in real time.`);
+                        listenToOrders();
+                    }
+                });
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token && !customConfig) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                    document.getElementById('loginModal').classList.add('hidden');
+                }
+            } catch (err) {
+                console.error("Firebase init error:", err);
+                let msg = 'Sync Error (Tap to Fix)';
+                let detail = err.code || err.message || 'Unknown Firebase error.';
+                setSyncBadge(msg, false, detail);
+                if (window.showToast) window.showToast('Firebase Error: ' + (err.code || err.message));
+            }
+        }
+
+        window.signInWithGoogle = async () => {
+            if (!auth) {
+                if (window.showToast) window.showToast('Firebase not ready yet. Please wait a second.');
+                return;
+            }
+            try {
+                const provider = new GoogleAuthProvider();
+                const res = await signInWithPopup(auth, provider);
+                currentUser = res.user;
+                updateMenuUser(currentUser);
+                document.getElementById('loginModal').classList.add('hidden');
+                if (window.showToast) window.showToast(`Signed in as ${currentUser.displayName || 'Google User'}!`);
+            } catch (err) {
+                console.error("Google Sign-In error:", err);
+                if (window.showToast) window.showToast('Google Sign-In Error: ' + (err.code || err.message));
+            }
+        };
+
+        window.signInAnonymouslyUser = async () => {
+            if (!auth) {
+                if (window.showToast) window.showToast('Firebase not ready yet. Please wait a second.');
+                return;
+            }
+            try {
+                const res = await signInAnonymously(auth);
+                currentUser = res.user;
+                updateMenuUser(currentUser);
+                document.getElementById('loginModal').classList.add('hidden');
+                if (window.showToast) window.showToast('Signed in as Guest!');
+            } catch (err) {
+                console.error("Anonymous Sign-In error:", err);
+                if (err.code === 'auth/operation-not-allowed') {
+                    if (window.showToast) window.showToast('Enable Anonymous Sign-in in Firebase Console first!');
+                } else {
+                    if (window.showToast) window.showToast('Sign-In Error: ' + (err.code || err.message));
+                }
+            }
+        };
+
+        function listenToOrders() {
+            if (!db || !currentUser) return;
+            if (unsubscribeOrders) unsubscribeOrders();
+            const ordersCol = collection(db, 'artifacts', appId, 'public', 'data', 'orders');
+            unsubscribeOrders = onSnapshot(ordersCol, (snapshot) => {
+                const synced = [];
+                snapshot.forEach(d => synced.push({ docId: d.id, ...d.data() }));
+                synced.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                state.orders = synced;
+                renderOrders();
+            }, (err) => {
+                console.error("Firestore sync error:", err);
+                setSyncBadge('Firestore Rules Error', false, 'Check Firestore Rules in Firebase Console.');
+                if (window.showToast) window.showToast('Firestore Error: ' + (err.code || err.message));
+            });
+        }
+
+        initFirebase();
+        window.connectCustomFirebase = (cfg) => initFirebase(cfg);
+        window.reconnectFirebase = () => {
+            if (window.showToast) window.showToast('Reconnecting to Firebase...');
+            initFirebase();
+        };
+        window.firebaseSyncOrder = async (order) => {
+            if (!db || !currentUser) {
+                if (window.showToast) window.showToast('Please sign in first to sync order.');
+                return;
+            }
+            try {
+                const ordersCol = collection(db, 'artifacts', appId, 'public', 'data', 'orders');
+                await addDoc(ordersCol, { ...order, createdAt: Date.now() });
+            } catch (err) {
+                console.error("Add order error:", err);
+                if (window.showToast) window.showToast('Order sync failed: ' + (err.code || err.message));
+            }
+        };
+        window.firebaseUpdateStatus = async (docId, newStatus) => {
+            if (!db || !currentUser || !docId) return;
+            try {
+                const orderRef = doc(db, 'artifacts', appId, 'public', 'data', 'orders', docId);
+                await updateDoc(orderRef, { status: newStatus });
+            } catch (err) {
+                console.error("Update order error:", err);
+            }
+        };
+    </script>
+    <script>
+        const PRICES = {
+            bw: 2,
+            color: 4,
+            oil: 20
+        };
+
+        const TYPE_LABELS = {
+            bw: 'B&W',
+            color: 'Color',
+            oil: 'Oil Paper'
+        };
+
+        let state = {
+            files: [],
+            activeFileIndex: 0,
+            printType: 'bw',
+            sides: 'single',
+            paperSize: 'A4',
+            orientation: 'portrait',
+            rotation: 0,
+            fitMode: 'contain',
+            scale: 100,
+            brightness: 100,
+            contrast: 100,
+            shopName: 'Ashutosh Printer',
+            shopWhatsApp: '917978572073',
+            shopEmail: 'ashutoshmishra93812@gmail.com',
+            shopUpiId: '7978572073@fam',
+            ownerPin: '2073',
+            ownerUnlocked: false,
+            lastUtr: '',
+            orders: []
+        };
+
+        function compressImageToDataUrl(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxDim = 900;
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL('image/jpeg', 0.65));
+                    };
+                    img.onerror = () => resolve(null);
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => resolve(null);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleFileUpload(event) {
+            const selected = Array.from(event.target.files);
+            if (!selected.length) return;
+
+            for (const file of selected) {
+                const isImage = file.type.startsWith('image/');
+                let dataUrl = null;
+                if (isImage) {
+                    dataUrl = await compressImageToDataUrl(file);
+                }
+                const entry = {
+                    name: file.name,
+                    size: (file.size / 1024).toFixed(1) + ' KB',
+                    isImage: isImage,
+                    url: isImage ? URL.createObjectURL(file) : null,
+                    dataUrl: dataUrl,
+                    rawFile: file,
+                    pages: 1
+                };
+                state.files.push(entry);
+            }
+
+            state.activeFileIndex = state.files.length - 1;
+            document.getElementById('totalPages').value = state.files.reduce((sum, f) => sum + f.pages, 0);
+            renderFileList();
+            renderPreview();
+            calculateTotal();
+            showToast(`${selected.length} file(s) uploaded successfully!`);
+        }
+
+        function loadSampleDocument() {
+            state.files.push({
+                name: 'Project_Proposal_2026.pdf',
+                size: '420 KB',
+                isImage: false,
+                isSample: true,
+                url: null,
+                pages: 3
+            });
+            state.activeFileIndex = state.files.length - 1;
+            document.getElementById('totalPages').value = state.files.reduce((sum, f) => sum + f.pages, 0);
+            renderFileList();
+            renderPreview();
+            calculateTotal();
+            showToast('Sample 3-page PDF loaded!');
+        }
+
+        function renderFileList() {
+            const container = document.getElementById('fileListContainer');
+            const list = document.getElementById('fileList');
+            const count = document.getElementById('fileCount');
+
+            if (state.files.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            count.textContent = state.files.length;
+            list.innerHTML = state.files.map((f, idx) => `
+                <div onclick="selectFile(${idx})" class="flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${idx === state.activeFileIndex ? 'border-brand-500 bg-brand-50/50' : 'border-slate-200 hover:bg-slate-50'}">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-lg ${f.isImage ? 'bg-rose-100 text-rose-600' : 'bg-brand-100 text-brand-600'} flex items-center justify-center shrink-0">
+                            <i data-lucide="${f.isImage ? 'image' : 'file-text'}" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-slate-900 truncate">${f.name}</p>
+                            <p class="text-[11px] text-slate-500">${f.size} • ${f.pages} pg</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="event.stopPropagation(); removeFile(${idx})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function selectFile(idx) {
+            state.activeFileIndex = idx;
+            renderFileList();
+            renderPreview();
+        }
+
+        function removeFile(idx) {
+            state.files.splice(idx, 1);
+            if (state.activeFileIndex >= state.files.length) {
+                state.activeFileIndex = Math.max(0, state.files.length - 1);
+            }
+            const totalPg = state.files.reduce((sum, f) => sum + f.pages, 0) || 1;
+            document.getElementById('totalPages').value = totalPg;
+            renderFileList();
+            renderPreview();
+            calculateTotal();
+        }
+
+        function clearAllFiles() {
+            state.files = [];
+            state.activeFileIndex = 0;
+            document.getElementById('totalPages').value = 1;
+            renderFileList();
+            renderPreview();
+            calculateTotal();
+        }
+
+        function renderPreview() {
+            const paper = document.getElementById('paperPreview');
+            const content = document.getElementById('paperContent');
+            const overlay = document.getElementById('oilGlossOverlay');
+            const badge = document.getElementById('previewBadge');
+            const sideInd = document.getElementById('sideIndicator');
+
+            if (state.orientation === 'landscape') {
+                paper.classList.remove('aspect-[210/297]', 'max-w-[260px]');
+                paper.classList.add('aspect-[297/210]', 'max-w-[380px]');
+            } else {
+                paper.classList.remove('aspect-[297/210]', 'max-w-[380px]');
+                paper.classList.add('aspect-[210/297]', 'max-w-[260px]');
+            }
+
+            if (state.printType === 'oil') {
+                overlay.classList.remove('hidden');
+            } else {
+                overlay.classList.add('hidden');
+            }
+
+            badge.textContent = `${state.paperSize} • ${TYPE_LABELS[state.printType]}`;
+            sideInd.textContent = state.sides === 'duplex' ? 'Front & Back' : 'Single-Sided';
+
+            const grayscale = state.printType === 'bw' ? 100 : 0;
+            content.style.filter = `grayscale(${grayscale}%) brightness(${state.brightness}%) contrast(${state.contrast}%)`;
+            content.style.transform = `rotate(${state.rotation}deg) scale(${state.scale / 100})`;
+
+            const activeFile = state.files[state.activeFileIndex];
+            if (!activeFile) {
+                content.innerHTML = `
+                    <div class="w-full h-full border border-dashed border-slate-300 rounded-lg flex flex-col items-center justify-center p-4 text-slate-400">
+                        <i data-lucide="file-text" class="w-10 h-10 mb-2 opacity-60"></i>
+                        <p class="text-xs font-medium">Upload a document or load a sample to preview print layout</p>
+                    </div>`;
+                lucide.createIcons();
+                return;
+            }
+
+            if (activeFile.isImage && activeFile.url) {
+                content.innerHTML = `<img src="${activeFile.url}" alt="Preview" class="w-full h-full object-${state.fitMode} rounded">`;
+            } else {
+                content.innerHTML = `
+                    <div class="w-full h-full flex flex-col text-left p-2 justify-between bg-white">
+                        <div>
+                            <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-brand-600">Document Preview</span>
+                                <span class="text-[9px] font-semibold text-slate-400">${state.paperSize}</span>
+                            </div>
+                            <h4 class="text-xs font-bold text-slate-900 mb-2 truncate">${activeFile.name}</h4>
+                            <div class="space-y-1.5">
+                                <div class="h-2 bg-slate-200 rounded w-full"></div>
+                                <div class="h-2 bg-slate-200 rounded w-5/6"></div>
+                                <div class="h-2 bg-slate-200 rounded w-full"></div>
+                                <div class="h-2 bg-rose-200 rounded w-3/4 mt-2"></div>
+                                <div class="h-14 bg-indigo-50 border border-indigo-100 rounded-lg mt-3 flex items-center justify-center">
+                                    <span class="text-[9px] font-bold text-indigo-500">Color Graphic / Chart Area</span>
+                                </div>
+                                <div class="h-2 bg-slate-200 rounded w-full mt-3"></div>
+                                <div class="h-2 bg-slate-200 rounded w-4/5"></div>
+                            </div>
+                        </div>
+                        <div class="text-[9px] text-slate-400 font-medium text-center pt-2 border-t border-slate-100">
+                            Page 1 of ${activeFile.pages} • ${TYPE_LABELS[state.printType]} Mode
+                        </div>
+                    </div>`;
+            }
+        }
+
+        function rotateDocument() {
+            state.rotation = (state.rotation + 90) % 360;
+            renderPreview();
+        }
+
+        function toggleFitMode() {
+            state.fitMode = state.fitMode === 'contain' ? 'cover' : 'contain';
+            document.getElementById('fitModeLabel').textContent = state.fitMode === 'contain' ? 'Contain' : 'Fill';
+            renderPreview();
+        }
+
+        function updateEdits() {
+            state.scale = document.getElementById('scaleSlider').value;
+            state.brightness = document.getElementById('brightnessSlider').value;
+            state.contrast = document.getElementById('contrastSlider').value;
+
+            document.getElementById('scaleVal').textContent = state.scale + '%';
+            document.getElementById('brightnessVal').textContent = state.brightness + '%';
+            document.getElementById('contrastVal').textContent = state.contrast + '%';
+            renderPreview();
+        }
+
+        function resetEdits() {
+            state.rotation = 0;
+            state.scale = 100;
+            state.brightness = 100;
+            state.contrast = 100;
+            state.fitMode = 'contain';
+            document.getElementById('scaleSlider').value = 100;
+            document.getElementById('brightnessSlider').value = 100;
+            document.getElementById('contrastSlider').value = 100;
+            document.getElementById('fitModeLabel').textContent = 'Contain';
+            updateEdits();
+            showToast('Edits reset to original');
+        }
+
+        function setPrintType(type) {
+            state.printType = type;
+            ['bw', 'color', 'oil'].forEach(t => {
+                const btn = document.getElementById(`type-${t}`);
+                if (t === type) {
+                    btn.className = 'print-type-btn flex flex-col items-center p-3 rounded-xl border-2 border-brand-600 bg-brand-50/70 text-brand-900 transition-all';
+                } else {
+                    btn.className = 'print-type-btn flex flex-col items-center p-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-all';
+                }
+            });
+            renderPreview();
+            calculateTotal();
+        }
+
+        function setSides(side) {
+            state.sides = side;
+            const singleBtn = document.getElementById('side-single');
+            const duplexBtn = document.getElementById('side-duplex');
+            if (side === 'single') {
+                singleBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-brand-600 bg-brand-50/70 text-brand-900 text-xs font-bold flex items-center justify-center gap-1.5 transition-all';
+                duplexBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-slate-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all';
+            } else {
+                duplexBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-brand-600 bg-brand-50/70 text-brand-900 text-xs font-bold flex items-center justify-center gap-1.5 transition-all';
+                singleBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-slate-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all';
+            }
+            renderPreview();
+            calculateTotal();
+        }
+
+        function updateSettings() {
+            state.paperSize = document.getElementById('paperSize').value;
+            state.orientation = document.getElementById('orientation').value;
+            renderPreview();
+        }
+
+        function adjustNumber(id, delta) {
+            const el = document.getElementById(id);
+            const val = Math.max(1, (parseInt(el.value, 10) || 1) + delta);
+            el.value = val;
+            calculateTotal();
+        }
+
+        function calculateTotal() {
+            const pages = Math.max(1, parseInt(document.getElementById('totalPages').value, 10) || 1);
+            const copies = Math.max(1, parseInt(document.getElementById('copies').value, 10) || 1);
+            const rate = PRICES[state.printType];
+            const total = pages * copies * rate;
+
+            const totalPrintedPages = pages * copies;
+            const physicalSheets = state.sides === 'duplex' ? Math.ceil(totalPrintedPages / 2) : totalPrintedPages;
+
+            document.getElementById('rateBreakdown').textContent = `${pages} page(s) × ${copies} cop${copies > 1 ? 'ies' : 'y'} × ₹${rate} (${TYPE_LABELS[state.printType]})`;
+            document.getElementById('subtotalText').textContent = `₹${total}`;
+            document.getElementById('sheetsNeededText').textContent = `${physicalSheets} sheet${physicalSheets > 1 ? 's' : ''} (${state.sides === 'duplex' ? 'Front & Back' : 'Single-Sided'})`;
+            document.getElementById('grandTotal').textContent = `₹${total}`;
+            const btnPayAmount = document.getElementById('btnPayAmount');
+            if (btnPayAmount) btnPayAmount.textContent = total;
+            return { pages, copies, total };
+        }
+
+        function switchView(view) {
+            const custView = document.getElementById('customerView');
+            const merchView = document.getElementById('merchantView');
+            const tabCust = document.getElementById('tabCustomer');
+            const tabMerch = document.getElementById('tabMerchant');
+
+            if (view === 'merchant') {
+                if (!state.ownerUnlocked) {
+                    openPinModal();
+                    return;
+                }
+                custView.classList.add('hidden');
+                merchView.classList.remove('hidden');
+                if (tabMerch) {
+                    tabMerch.classList.remove('hidden');
+                    tabMerch.className = 'flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-brand-700 shadow-sm relative';
+                }
+                if (tabCust) {
+                    tabCust.className = 'flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+                }
+                renderOrders();
+            } else {
+                merchView.classList.add('hidden');
+                custView.classList.remove('hidden');
+                if (tabCust) {
+                    tabCust.className = 'flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-brand-700 shadow-sm';
+                }
+                if (tabMerch && state.ownerUnlocked) {
+                    tabMerch.className = 'flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 relative';
+                }
+            }
+            lucide.createIcons();
+        }
+
+        function submitOrder(isPaid = false, utrId = '') {
+            const name = document.getElementById('customerName').value.trim() || 'Walk-in Customer';
+            const phone = document.getElementById('customerPhone').value.trim() || 'Not provided';
+            const notes = document.getElementById('printNotes').value.trim();
+            const fileName = state.files.length > 0 ? state.files.map(f => f.name).join(', ') : 'Document_To_Print.pdf';
+            const imageFile = state.files.find(f => f.isImage && f.dataUrl);
+            const calc = calculateTotal();
+
+            const newOrder = {
+                id: 'PR-' + (1044 + state.orders.length),
+                customer: name,
+                phone: phone,
+                fileName: fileName,
+                photoData: imageFile ? imageFile.dataUrl : '',
+                notes: notes,
+                utr: utrId,
+                type: state.printType,
+                sides: state.sides,
+                size: state.paperSize,
+                pages: calc.pages,
+                copies: calc.copies,
+                total: calc.total,
+                status: isPaid ? 'Pending Verification' : 'Pending',
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+
+            state.orders.unshift(newOrder);
+            if (window.firebaseSyncOrder) window.firebaseSyncOrder(newOrder);
+            renderOrders();
+            showToast(`Order ${newOrder.id} auto-synced to Ashutosh Printer! (₹${calc.total})`);
+        }
+
+        // Dynamic UPI QR Payment Modal
+        function openPaymentModal() {
+            const calc = calculateTotal();
+            const params = `pa=${encodeURIComponent(state.shopUpiId)}&pn=${encodeURIComponent(state.shopName)}&am=${calc.total}&cu=INR&tn=${encodeURIComponent('PrintQR Order')}`;
+            const upiUri = `upi://pay?${params}`;
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUri)}`;
+
+            document.getElementById('upiAmountText').textContent = `₹${calc.total}`;
+            document.getElementById('paidAmountConfirm').textContent = `₹${calc.total}`;
+            document.getElementById('upiQrImage').src = qrUrl;
+
+            document.getElementById('paymentStepQR').classList.remove('hidden');
+            document.getElementById('paymentStepSuccess').classList.add('hidden');
+            document.getElementById('paymentModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        // Reliable UPI Deep-Link Launcher (Android intent:// + fallback)
+        function openUpiApp(app) {
+            const calc = calculateTotal();
+            const params = `pa=${encodeURIComponent(state.shopUpiId)}&pn=${encodeURIComponent(state.shopName)}&am=${calc.total}&cu=INR&tn=${encodeURIComponent('PrintQR Order')}`;
+            const upiUrl = `upi://pay?${params}`;
+            const isAndroid = /android/i.test(navigator.userAgent);
+
+            let targetUrl = upiUrl;
+            if (app === 'phonepe') {
+                targetUrl = isAndroid
+                    ? `intent://pay?${params}#Intent;scheme=upi;package=com.phonepe.app;end`
+                    : `phonepe://pay?${params}`;
+            } else if (app === 'gpay') {
+                targetUrl = isAndroid
+                    ? `intent://pay?${params}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`
+                    : `tez://upi/pay?${params}`;
+            } else if (app === 'paytm') {
+                targetUrl = isAndroid
+                    ? `intent://pay?${params}#Intent;scheme=upi;package=net.one97.paytm;end`
+                    : `paytmmp://pay?${params}`;
+            }
+
+            showToast(`Opening ${app === 'any' ? 'UPI app' : app.toUpperCase()} for ₹${calc.total}...`);
+            try {
+                window.location.href = targetUrl;
+            } catch (e) {
+                copyUpiId();
+            }
+        }
+
+        function copyUpiId() {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(state.shopUpiId).then(() => {
+                    showToast(`UPI ID copied: ${state.shopUpiId}`);
+                }).catch(() => {
+                    showToast(`UPI ID: ${state.shopUpiId}`);
+                });
+            } else {
+                const temp = document.createElement('input');
+                temp.value = state.shopUpiId;
+                document.body.appendChild(temp);
+                temp.select();
+                document.execCommand('copy');
+                document.body.removeChild(temp);
+                showToast(`UPI ID copied: ${state.shopUpiId}`);
+            }
+        }
+
+        function closePaymentModal() {
+            document.getElementById('paymentModal').classList.add('hidden');
+        }
+
+        function confirmPaymentSuccess() {
+            const utrInput = document.getElementById('upiUtrInput');
+            const utrId = utrInput ? utrInput.value.trim() : '';
+
+            if (!utrId || utrId.length < 6) {
+                showToast('Please enter your UPI UTR / Transaction ID first!');
+                if (utrInput) utrInput.focus();
+                return;
+            }
+
+            state.lastUtr = utrId;
+            submitOrder(true, utrId);
+            document.getElementById('paymentStepQR').classList.add('hidden');
+            document.getElementById('paymentStepSuccess').classList.remove('hidden');
+            lucide.createIcons();
+            showToast('Payment saved & sent directly to Ashutosh Printer!');
+        }
+
+        function renderOrders() {
+            const list = document.getElementById('ordersList');
+            if (!list) return;
+            const pendingCount = state.orders.filter(o => o.status !== 'Completed').length;
+            const revenue = state.orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+
+            document.getElementById('orderBadge').textContent = pendingCount;
+            document.getElementById('statTotalOrders').textContent = state.orders.length;
+            document.getElementById('statPendingOrders').textContent = pendingCount;
+            document.getElementById('statRevenue').textContent = `₹${revenue}`;
+
+            if (state.orders.length === 0) {
+                list.innerHTML = `<div class="p-8 text-center text-sm text-slate-400">No orders yet. Orders placed from the Customer App will appear here.</div>`;
+                return;
+            }
+
+            list.innerHTML = state.orders.map((o, idx) => {
+                const isDone = o.status === 'Completed';
+                const badgeColor = o.type === 'oil' ? 'bg-amber-100 text-amber-800' : (o.type === 'color' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700');
+                const photoHtml = o.photoData
+                    ? `<button type="button" onclick="openPhotoPreview(${idx})" class="mt-1 inline-flex items-center gap-2 p-1.5 pr-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-colors">
+                            <img src="${o.photoData}" alt="Order Photo" class="w-12 h-12 rounded-lg object-cover border border-slate-200">
+                            <span class="text-[11px] font-bold text-brand-700">View / Download Photo</span>
+                       </button>`
+                    : '';
+                return `
+                    <div class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors">
+                        <div class="space-y-1.5 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-extrabold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md">${o.id}</span>
+                                <span class="text-sm font-bold text-slate-900">${o.customer}</span>
+                                <span class="text-[11px] font-medium text-slate-400">• ${o.time}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${o.status}</span>
+                            </div>
+                            <p class="text-xs font-medium text-slate-600 truncate"><i data-lucide="file-text" class="w-3.5 h-3.5 inline mr-1 -mt-0.5"></i>${o.fileName}</p>
+                            ${photoHtml}
+                            ${o.notes ? `<p class="text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2 py-1 rounded-lg">Note: ${o.notes}</p>` : ''}
+                            <div class="flex flex-wrap gap-1.5 pt-0.5">
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg ${badgeColor}">${TYPE_LABELS[o.type]} (₹${PRICES[o.type]}/pg)</span>
+                                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">${o.sides === 'duplex' ? 'Front & Back' : 'Single-Sided'}</span>
+                                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">${o.size} • ${o.pages} pg × ${o.copies}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                            <div class="text-left sm:text-right">
+                                <div class="text-[10px] uppercase font-semibold text-slate-400">Amount</div>
+                                <div class="text-lg font-extrabold text-slate-900">₹${o.total}</div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button onclick="toggleOrderStatus(${idx})" class="px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${isDone ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' : 'bg-brand-600 text-white hover:bg-brand-700'}">
+                                    ${isDone ? 'Reopen' : 'Mark Printed'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function toggleOrderStatus(idx) {
+            const newStatus = state.orders[idx].status === 'Completed' ? 'Pending' : 'Completed';
+            state.orders[idx].status = newStatus;
+            if (window.firebaseUpdateStatus && state.orders[idx].docId) {
+                window.firebaseUpdateStatus(state.orders[idx].docId, newStatus);
+            }
+            renderOrders();
+            showToast(`Order ${state.orders[idx].id} marked as ${newStatus}`);
+        }
+
+        function toggleNavMenu() {
+            const menu = document.getElementById('navMenuDropdown');
+            if (menu) menu.classList.toggle('hidden');
+            lucide.createIcons();
+        }
+        function openLoginModal() {
+            const modal = document.getElementById('loginModal');
+            if (modal) modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function openPhotoPreview(idx) {
+            const o = state.orders[idx];
+            if (!o || !o.photoData) return;
+            document.getElementById('photoPreviewTitle').textContent = `${o.id} -- ${o.fileName}`;
+            document.getElementById('photoPreviewImg').src = o.photoData;
+            const dl = document.getElementById('photoDownloadBtn');
+            dl.href = o.photoData;
+            dl.download = `${o.id}_${o.fileName || 'photo'}.jpg`;
+            document.getElementById('photoPreviewModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function closePhotoPreviewModal() {
+            document.getElementById('photoPreviewModal').classList.add('hidden');
+        }
+        function openPinModal() {
+            const input = document.getElementById('ownerPinInput');
+            if (input) input.value = '';
+            document.getElementById('pinModal').classList.remove('hidden');
+            lucide.createIcons();
+            if (input) setTimeout(() => input.focus(), 50);
+        }
+        function closePinModal() {
+            document.getElementById('pinModal').classList.add('hidden');
+        }
+        function verifyOwnerPin() {
+            const val = document.getElementById('ownerPinInput').value.trim();
+            if (val === state.ownerPin) {
+                state.ownerUnlocked = true;
+                closePinModal();
+                switchView('merchant');
+                showToast('Main Shop App unlocked!');
+            } else {
+                showToast('Wrong PIN! Access denied.');
+            }
+        }
+        function openQrModal() {
+            const url = window.location.href.split('#')[0];
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}`;
+            document.getElementById('shopQrImage').src = qrUrl;
+            document.getElementById('shopQrLinkText').textContent = url;
+            document.getElementById('qrModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function closeQrModal() {
+            document.getElementById('qrModal').classList.add('hidden');
+        }
+        function openFirebaseModal() {
+            document.getElementById('firebaseModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function closeFirebaseModal() {
+            document.getElementById('firebaseModal').classList.add('hidden');
+        }
+        function saveAndConnectFirebase() {
+            const raw = document.getElementById('firebaseConfigInput').value.trim();
+            if (!raw) {
+                showToast('Please paste your firebaseConfig JSON first!');
+                return;
+            }
+            try {
+                const parsed = JSON.parse(raw);
+                closeFirebaseModal();
+                showToast('Connecting to Firebase...');
+                if (window.connectCustomFirebase) window.connectCustomFirebase(parsed);
+            } catch (e) {
+                showToast('Invalid JSON format! Please check your firebaseConfig.');
+            }
+        }
+        function sendTestSyncOrder() {
+            const testOrder = {
+                id: 'TEST-' + Math.floor(100 + Math.random() * 900),
+                customer: 'Live Sync Test',
+                phone: '0000000000',
+                fileName: 'sync_test_page.pdf',
+                notes: 'Automated test order to verify real-time Firebase sync across devices.',
+                utr: '',
+                type: 'bw',
+                sides: 'single',
+                size: 'A4',
+                pages: 1,
+                copies: 1,
+                total: 2,
+                status: 'Pending',
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+            state.orders.unshift(testOrder);
+            if (window.firebaseSyncOrder) window.firebaseSyncOrder(testOrder);
+            renderOrders();
+            showToast(`Test order ${testOrder.id} sent! Check your other phone.`);
+        }
+
+        let toastTimer;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3000);
+        }
+        window.showToast = showToast;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderPreview();
+            calculateTotal();
+            renderOrders();
+            if (window.lucide) lucide.createIcons();
+
+            document.addEventListener('click', (e) => {
+                const menu = document.getElementById('navMenuDropdown');
+                const btn = document.getElementById('menuBtn');
+                if (menu && btn && !menu.classList.contains('hidden')) {
+                    if (!menu.contains(e.target) && !btn.contains(e.target)) {
+                        menu.classList.add('hidden');
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
